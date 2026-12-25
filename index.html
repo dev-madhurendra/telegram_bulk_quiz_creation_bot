@@ -109,9 +109,9 @@
               <p id="botVerifyStatus" class="text-xs text-slate-500 mt-1">Get this from <span class="font-medium text-slate-700">@BotFather</span> on Telegram.</p>
             </div>
 
-            <!-- Target Chat ID & Optional Topic ID -->
+            <!-- Target Chat ID & Subject/Topic Dropdown -->
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-              <div class="sm:col-span-8">
+              <div class="sm:col-span-7">
                 <label for="chatId" class="block text-sm font-medium text-slate-700 mb-1">
                   Channel Username or Chat ID <span class="text-rose-500">*</span>
                 </label>
@@ -123,28 +123,27 @@
                 />
               </div>
 
-              <div class="sm:col-span-4">
+              <div class="sm:col-span-5">
                 <label for="topicId" class="flex items-center gap-1 text-sm font-medium text-slate-700 mb-1">
-                  <span>Topic ID</span>
+                  <span>Topic / Subject</span>
                   <span class="text-xs font-normal text-slate-400">(Opt)</span>
                   <span
-                    title="For forum groups with Topics enabled: copy a message link inside the topic (e.g., t.me/c/123456/45/102) and enter the middle topic number (45). Leave blank for channels or non-topic groups."
+                    title="Select a subject to automatically map and send quizzes to its Telegram Forum Topic ID. Choose 'None' for channels or non-topic groups."
                     class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-slate-200 text-slate-600 text-[10px] font-bold cursor-help"
                   >?</span>
                 </label>
-                <input
+                <select
                   id="topicId"
-                  type="number"
-                  min="1"
-                  placeholder="e.g. 45"
-                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-tg-500 focus:border-tg-500 transition"
-                />
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-tg-500 focus:border-tg-500 transition"
+                >
+                  <!-- Options populated dynamically from SUBJECT_TOPIC_MAP -->
+                </select>
               </div>
             </div>
 
             <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 space-y-1">
               <p><strong class="text-slate-700">Public Channel/Group:</strong> Enter <code class="bg-white px-1 py-0.5 rounded border">@username</code>. <strong class="text-slate-700">Private:</strong> Enter ID starting with <code class="bg-white px-1 py-0.5 rounded border">-100...</code></p>
-              <p><strong class="text-slate-700">Specific Forum Topic:</strong> Copy a message link in that topic (e.g., <code class="bg-white px-1 py-0.5 rounded border">t.me/c/123456/<strong>45</strong>/102</code>) and enter Topic ID <code class="bg-white px-1 py-0.5 rounded border">45</code>.</p>
+              <p><strong class="text-slate-700">Specific Forum Topic:</strong> Select the subject from the dropdown to automatically use its mapped Topic ID (e.g., <code class="bg-white px-1 py-0.5 rounded border">English &rarr; 38</code>).</p>
             </div>
 
             <!-- Delay, Timer & Anonymous Options -->
@@ -193,7 +192,7 @@
         <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
           <label class="inline-flex items-center gap-2 cursor-pointer select-none">
             <input id="rememberSettings" type="checkbox" checked class="w-4 h-4 rounded text-tg-500 focus:ring-tg-500 border-slate-300" />
-            <span class="text-xs font-medium text-slate-600">Auto-save Token, Chat ID &amp; Topic ID locally</span>
+            <span class="text-xs font-medium text-slate-600">Auto-save Token, Chat ID &amp; Subject locally</span>
           </label>
           <button id="clearSavedBtn" type="button" class="text-xs text-rose-600 hover:text-rose-700 font-medium cursor-pointer">
             Clear Saved
@@ -430,6 +429,18 @@
 
   <script>
     // =========================================================================
+    // SUBJECT TO TELEGRAM TOPIC ID MAPPING
+    // =========================================================================
+    const SUBJECT_TOPIC_MAP = [
+      { subject: 'None (Main Chat / Channel)', topicId: '' },
+      { subject: 'English', topicId: '38' },
+      { subject: 'Reasoning', topicId: '46' },
+      { subject: 'Math/Aptitude', topicId: '42' },
+      { subject: 'Hindi', topicId: '88' },
+      { subject: 'GK&GS', topicId: '48' }
+    ];
+
+    // =========================================================================
     // STATE & DOM REFERENCES
     // =========================================================================
     let parsedQuestions = [];
@@ -475,6 +486,24 @@
     const liveLog = document.getElementById('liveLog');
 
     // =========================================================================
+    // POPULATE TOPIC DROPDOWN
+    // =========================================================================
+    function populateTopicDropdown() {
+      topicIdInput.innerHTML = '';
+      SUBJECT_TOPIC_MAP.forEach(item => {
+        const option = document.createElement('option');
+        option.value = item.topicId;
+        option.textContent = item.topicId ? `${item.subject}` : item.subject;
+        topicIdInput.appendChild(option);
+      });
+    }
+
+    function getSelectedSubjectLabel() {
+      const selectedOption = topicIdInput.options[topicIdInput.selectedIndex];
+      return selectedOption ? selectedOption.textContent : '';
+    }
+
+    // =========================================================================
     // SAMPLE CSV DATA (10 QUESTIONS FOR TESTING BATCHES)
     // =========================================================================
     const SAMPLE_CSV = `question,option1,option2,option3,option4,correct_index,explanation
@@ -493,6 +522,8 @@
     // INITIALIZATION & LOCAL STORAGE
     // =========================================================================
     window.addEventListener('DOMContentLoaded', () => {
+      populateTopicDropdown();
+
       try {
         const savedToken = localStorage.getItem('tg_quiz_bot_token');
         const savedChatId = localStorage.getItem('tg_quiz_chat_id');
@@ -500,7 +531,9 @@
         const savedDelay = localStorage.getItem('tg_quiz_delay');
         if (savedToken) botTokenInput.value = savedToken;
         if (savedChatId) chatIdInput.value = savedChatId;
-        if (savedTopicId) topicIdInput.value = savedTopicId;
+        if (savedTopicId !== null && SUBJECT_TOPIC_MAP.some(item => item.topicId === savedTopicId)) {
+          topicIdInput.value = savedTopicId;
+        }
         if (savedDelay) delaySelect.value = savedDelay;
       } catch (e) {
         console.warn('localStorage unavailable:', e);
@@ -963,6 +996,7 @@
       const token = botTokenInput.value.trim();
       const chatId = chatIdInput.value.trim();
       const topicIdRaw = topicIdInput.value.trim();
+      const subjectLabel = getSelectedSubjectLabel();
       const delaySec = Math.max(1, parseInt(delaySelect.value, 10) || 3);
       const openPeriod = parseInt(openPeriodInput.value, 10) || 0;
       const isAnonymous = isAnonymousSelect.value === 'true';
@@ -999,7 +1033,7 @@
       liveLog.innerHTML = '';
       updateProgress(0, batchItems.length, 'Starting bulk quiz upload...');
 
-      const topicLabel = topicIdRaw ? ` (Topic #${topicIdRaw})` : '';
+      const topicLabel = topicIdRaw ? ` (Topic: ${subjectLabel} #${topicIdRaw})` : '';
       appendLog(`Target: ${chatId}${topicLabel} | Batch: Q#${start} to Q#${end} (${batchItems.length} quizzes)`, 'text-tg-400');
 
       let successCount = 0;
